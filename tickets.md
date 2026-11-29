@@ -79,9 +79,15 @@ Reset Global Admin’s password (amaan.admin)	Button shown, refused on submit: �
 Evidence: Audit log recorded “Reset user password” at 12:05 on 18/11/2026, initiated by daniel.okafor, target grace.adeyemi.
 Takeaway: Day-to-day helpdesk work used a Helpdesk Administrator account, not Global Admin. Restricted actions were either hidden, read-only, or refused on submit, and every reset was traceable in the audit log
 
+Step 5 notes:
+Default sign-in method still says "Microsoft Authenticator notification". That's only a leftover preference for which method to offer first. Since no methods are registered, it has nothing to use, and it'll be replaced when she sets up her new phone. The reset didn't fail.
 
+Microsoft's documentation says SSPR may not work on trials, but it did here. Put that in your notes, because it shows you checked the docs and then tested anyway.
 
+A break glass account is a highly privileged emergency account used to regain system or administrative access when normal sign-in methods or identity controls fail
 
+Step 5 Hard Path ticket:
+"The old Authenticator registration was left in place for this test. In a real lost-phone case I'd delete it first, so the lost device can't approve sign-ins."
 
 Interview Prep:
 How to confirm the caller really was Mei:
