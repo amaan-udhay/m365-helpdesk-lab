@@ -89,6 +89,105 @@ A break glass account is a highly privileged emergency account used to regain sy
 Step 5 Hard Path ticket:
 "The old Authenticator registration was left in place for this test. In a real lost-phone case I'd delete it first, so the lost device can't approve sign-ins."
 
+
+## Step 6: Exchange Online (29/11/2026)
+
+Five email requests, all done in the Exchange admin centre and tested by sending real emails between users.
+
+**General snag:** Recipients > Mailboxes isn't in the Microsoft 365 admin centre. It's in the separate Exchange admin centre (admin.exchange.microsoft.com). Most of this step happens there.
+
+**Lesson:** the walkthrough says to make all the permission changes first and test them together later, because permissions can take up to an hour to apply. I tested each one straight after making it, which is why Ticket A looked broken when it wasn't.
+
+---
+
+### Ticket A ([WIT-9]): shared mailbox for Sales
+
+**Request:** a single email address the sales team can all use.
+
+**What I did:** created a shared mailbox, **Sales Enquiries** (sales@), and added Mei and Tom as members. A shared mailbox has no password or licence of its own. Members open it from their own account.
+
+**Test:** Priya emailed sales@ and it showed up in Mei's Outlook under her own mailbox. Mei then replied from the shared address, and Priya received the reply from "Sales Enquiries".
+
+**Snags:**
+1. **The first reply came from Mei's own address.** Opening the shared inbox doesn't automatically make replies come from it. I had to choose sales@ in the From field.
+2. **Then sending as sales@ was refused.** The admin centre showed Send as was granted for both Mei and Tom, so the setup was right. When I retested that evening (18:48) it worked. The permission just hadn't finished applying. I didn't retest in between, so I don't know exactly how long it took.
+
+**Read and manage vs Send as vs Send on behalf:**
+- **Read and manage (Full Access):** open and read the mailbox.
+- **Send as:** the email looks like it came from the mailbox itself.
+- **Send on behalf:** the email shows "Mei Tanaka on behalf of Sales Enquiries".
+If someone can see a mailbox but can't send from it, they're usually missing Send as.
+
+**Time taken:** 10 mins
+
+---
+
+### Ticket B ([WIT-10]): distribution list for Finance
+
+**Request:** one address that emails the whole Finance team.
+
+**What I did:** created a distribution list, **All Finance** (finance@), with Aisha as owner and [members]. Joining is closed. External senders are blocked, because an internal Finance list that anyone online can email is an easy target for spam and fake invoice scams.
+
+**Test:** Priya emailed finance@ and [user] received it, with the To: line showing All Finance.
+
+**Snag:** I nearly used "Add a Microsoft 365 group", which is the wrong type. A Microsoft 365 group comes with its own inbox, calendar and SharePoint site. A distribution list just passes the email on to everyone on it.
+
+**Distribution list vs shared mailbox:** a distribution list sends a copy to each person's own inbox. A shared mailbox is one inbox that several people open.
+
+**Time taken:** 10 mins
+
+---
+
+### Ticket C ([WIT-11]): Mei to manage Priya's mailbox while she's away
+
+**What I did:** on Priya's mailbox, under Delegation, gave Mei **Read and manage** and **Send as**.
+
+**Test:** added Priya's mailbox to Mei's folder list, then sent an email from it with Priya in the From field. It arrived showing "From: Priya Shah". The sent copy is in Priya's Sent Items, which proves it came from Mei's session.
+
+**Snags:**
+1. "Open another mailbox" opens Priya's mailbox in a new tab, which made it look like I'd signed in as Priya. I hadn't: the profile picture still showed Mei. Adding Priya's mailbox to Mei's folder list was clearer.
+2. My first screenshot only showed an email from Priya. That doesn't prove Mei sent it, since Priya could have sent it herself. I retook it from Mei's session so both are visible.
+
+**Note:** this access should be removed when Priya is back. Delegated access that nobody removes is a common security gap.
+
+**Time taken:** 20 mins
+
+---
+
+### Ticket D ([WIT-12]): out-of-office for Aisha (off sick)
+
+**Request:** Aisha's manager asked IT to set her out-of-office, because Aisha can't do it herself.
+
+**What I did:** turned on automatic replies for Aisha from the Exchange admin centre, with no need to sign in as her.
+
+**Decisions I made:**
+- **No reason given in either message.** Her health is private.
+- **Separate internal and external messages.** Internal points to finance@ and Luca. External only points to finance@, so outsiders aren't given a staff name to target.
+- **External replies to contacts only,** so spammers don't get confirmation the address is real.
+- **No end date,** because her return date is unknown.
+
+**Test:** Priya emailed Aisha and got the automatic reply. Automatic replies are only sent once per sender, so a second test from Priya wouldn't trigger another.
+
+**Time taken:** 10 mins
+
+---
+
+### Ticket E ([WIT-13]): "missing" email from Priya to Tom
+
+**Request:** Tom says Priya sent him an email that never arrived.
+
+**What I did:**
+1. Checked Priya's Sent Items: the email had been sent.
+2. Ran a message trace in the Exchange admin centre (Mail flow > Message trace), with sender Priya, recipient Tom, over the last 2 days.
+
+**Snag:** the trace showed nothing at first. Message trace isn't real-time, and new emails can take up to 30 minutes to appear. It showed up when I looked for it the next day.
+
+**Result:** [Delivered at 23:03:51 (UTC) on 11/29/2026. It had gone to Tom's Focused tab.]
+
+**Why this matters:** message trace settles the "I sent it" / "I never got it" argument with evidence, and shows whether the problem is in sending, delivery or the recipient's mailbox.
+
+**Time taken:** 15 mins
+
 Interview Prep:
 How to confirm the caller really was Mei:
 1. Call back on the number already on record: Hang up and ring the user's number from the company directory or HR system, not a number the caller gives you. If they answer, it's probably them.
@@ -96,7 +195,6 @@ How to confirm the caller really was Mei:
 3. Manager confirmation: Contact the user's line manager through ha known channel (Teams/known phone number) to confirm the request.
 4. In person with ID: At an office Helpdesk, check their staff badge or photo ID.
 5. Verification requests from HR Records: Such as employee number or start date. This is weaker because the answers can be found or guessed.
-
 
 [ ] Secure Score baseline screenshot: Fri 20 Nov, before starting step 5
 [ ] SSPR test as a normal user: step 5 (Ticket E)
