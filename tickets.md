@@ -188,6 +188,39 @@ If someone can see a mailbox but can't send from it, they're usually missing Sen
 
 **Time taken:** 15 mins
 
+Step 8: Join and enrol
+Joined the Windows 11 VM (WRT-LT-001) to Microsoft Entra ID as Priya, so it became a company-managed device enrolled in Intune.
+
+### What I did
+1. On the VM, went to **Settings > Accounts > Access work or school > Connect**.
+2. Left the email box empty and clicked **"Join this device to Microsoft Entra ID"** underneath. Typing an email into the box only *registers* the device, which is a different, weaker connection.
+3. Signed in as Priya, approved MFA and confirmed the organisation was Windrush Traders.
+4. The device enrolled in Intune automatically as part of the join.
+
+### Proof it worked
+- **`dsregcmd /status`:** AzureAdJoined changed from **NO** (step 7) to **YES**. TenantName shows **Windrush Traders**, and AzureAdPrt is **YES**, which means single sign-on to Microsoft 365 works.
+- Screenshots: `08-JOIN-01.png` (the join link), `08-DSREGCMD-AFTER.png`
+
+### Snags
+1. **Wrong settings page.** I started in Accounts > Your accounts, which only adds an account for apps like Outlook. The join option is in a separate place: Accounts > Access work or school.
+2. **The first sign-in hung on Windows Hello setup.** Windows tries to set up a Windows Hello PIN on every Entra-joined PC. That needs a TPM (a security chip), and the VM doesn't have a working one, so setup waited forever, even after restarts.
+   - **Fix:** turned off Windows Hello for Business in Intune in two places: the tenant-wide enrolment setting, which only affects devices enrolling from then on, and a settings catalog profile, which reaches devices already enrolled, like this one. Once the policy reached the VM, Priya could sign in.
+   - On real laptops with a TPM I'd leave Hello on, because it's more secure than a password.
+3. **Forgot the local admin password.** The account had no security questions, so the only reset option needed a USB reset disk. It wasn't needed in the end, because the Windows Hello fix let Priya sign in. Since Priya is a local admin (see below), the password can be reset with `net user localadmin *` if it's ever needed.
+   - In a real company, **Windows LAPS** prevents this: it changes each device's local admin password automatically and stores it in Entra, so IT can look it up.
+
+### Finding: Priya is a local admin
+`net localgroup administrators` showed Priya in the local Administrators group (`08-LOCAL-ADMINS.png`). The Entra setting "registering user is added as local administrator" only applies at the moment of joining, and it wasn't set to None before the PC joined.
+
+Normal users shouldn't be local admins, because admin rights let malware install itself and let users turn off security settings. In a real company I'd remove her from the group. I left it for this lab.
+
+### Interview note: Entra registered vs joined vs hybrid joined
+- **Entra registered:** a personal device (bring your own device). The user adds their work account to their own phone or laptop to reach work apps. The company only manages the work side.
+- **Entra joined:** a company-owned device. Users sign in with their work account, and it's managed from the cloud through Intune. **This is what WRT-LT-001 is.**
+- **Hybrid joined:** joined to an on-premises Active Directory domain and also registered in Entra. Common in older companies moving to the cloud.
+
+**Time taken:** about 2.5 hours hands-on, plus waiting for policies to reach the device.
+
 Interview Prep:
 How to confirm the caller really was Mei:
 1. Call back on the number already on record: Hang up and ring the user's number from the company directory or HR system, not a number the caller gives you. If they answer, it's probably them.
