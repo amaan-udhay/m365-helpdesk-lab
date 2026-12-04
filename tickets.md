@@ -199,7 +199,7 @@ Joined the Windows 11 VM (WRT-LT-001) to Microsoft Entra ID as Priya, so it beca
 
 ### Proof it worked
 - **`dsregcmd /status`:** AzureAdJoined changed from **NO** (step 7) to **YES**. TenantName shows **Windrush Traders**, and AzureAdPrt is **YES**, which means single sign-on to Microsoft 365 works.
-- Screenshots: `08-JOIN-01.png` (the join link), `08-DSREGCMD-AFTER.png`
+- Screenshots: `08-JOIN-01.png` (the join link), `08-DSREGCMD-AFTER.pn`
 
 ### Snags
 1. **Wrong settings page.** I started in Accounts > Your accounts, which only adds an account for apps like Outlook. The join option is in a separate place: Accounts > Access work or school.
@@ -221,15 +221,60 @@ Normal users shouldn't be local admins, because admin rights let malware install
 
 **Time taken:** about 2.5 hours hands-on, plus waiting for policies to reach the device.
 
-Interview Prep:
-How to confirm the caller really was Mei:
-1. Call back on the number already on record: Hang up and ring the user's number from the company directory or HR system, not a number the caller gives you. If they answer, it's probably them.
-2. MFA Challenge: Send a sign-in approval or one-time code to the phone they already registered, and ask them to read it back. This proves they hold their own device.
-3. Manager confirmation: Contact the user's line manager through ha known channel (Teams/known phone number) to confirm the request.
-4. In person with ID: At an office Helpdesk, check their staff badge or photo ID.
-5. Verification requests from HR Records: Such as employee number or start date. This is weaker because the answers can be found or guessed.
+Step 9: Manage the PC with Intune
+Sent three things to WRT-LT-001 from Intune (a compliance policy, a configuration profile and an app), then proved each one arrived on the PC.
 
-[ ] Secure Score baseline screenshot: Fri 20 Nov, before starting step 5
-[ ] SSPR test as a normal user: step 5 (Ticket E)
-[ ] Remove Ben from SG-Sales-Project when his “project” ends: step 10 or later
-[ ] Chase Microsoft support ticket 2611170050002986 if no written “no charge” confirmation by 10 Dec
+### What I set up
+| Item | Name | What it does |
+| --- | --- | --- |
+| Compliance policy | WIN-Compliance-Baseline | The PC must be on Windows build 10.0.26300.0 or newer, have a password, and have the firewall on. If not, it's marked non-compliant straight away. |
+| Configuration profile | WIN-ScreenLock-5min | Locks the PC after 5 minutes (300 seconds) of inactivity. |
+| App | Company Portal | Installed automatically on all devices. Staff use it to check their device's status and get company apps. |
+
+All three are assigned to **All devices**. I created all three first, then synced the PC once, because most of this step is waiting for Intune to deliver.
+
+**Compliance vs configuration:** a compliance policy *checks* the device and reports whether it meets the rules. A configuration profile *changes* the device's settings. Compliance on its own doesn't fix anything. It just flags the device, and that flag can then be used to block access (see the hard path).
+
+### Proof it worked
+- **In Intune:** WRT-LT-001 shows compliance **Compliant**, the configuration profile **Succeeded**, and Company Portal **Installed**.
+- **On the PC:** `secpol.msc` > Local Policies > Security Options shows "Interactive logon: Machine inactivity limit" set to **300 seconds**, so the setting really reached the device.
+- **Company Portal** on the PC shows WRT-LT-001 as "Can access company resources" (compliant).
+
+### Snags and notes
+- **Company Portal installed despite the ARM64 warning.** Microsoft's documentation says Store apps with ARM64 installers aren't supported, and my VM is ARM64. Choosing the UWP version worked.
+- **"Your IT administrator did not make any apps available to you"** in Company Portal is expected. I assigned Company Portal as **Required**, which installs it automatically, not **Available**, which offers it in the portal for users to install themselves. Nothing was set as Available, so the list is empty.
+- **Most of this step is waiting.** The profile arrived within minutes, compliance took longer, and the app took longest, because it needs the Intune Management Extension to install itself first.
+
+**Time taken:** 90 mins hands-on, plus waiting for policies and the app to reach the PC.
+
+---
+
+### Hard path ([WIT-14]): email only from a compliant device
+
+**Request (Grace):** "Can we stop staff opening work email on personal devices?"
+
+**What I did:** created a Conditional Access policy, **CA002-Require-Compliant-Device-Pilot**:
+- **Who:** Priya Shah only. It's a pilot, so if it's set up wrong only one person is affected, not the whole company.
+- **What:** Office 365 (email, Teams, files).
+- **Rule:** only allow access if Intune has marked the device as **compliant**.
+
+**Test:**
+- **On my Mac (not managed by Intune):** blocked. Priya got "Set up your device to get access: Windrush Traders requires you to secure this device…".
+- **On WRT-LT-001 (compliant):** Outlook opened normally.
+
+**Why this matters:** this is where identity, device and access connect. The *user* (Entra) passes MFA, the *device* (Intune) passes the compliance check, and only then does Conditional Access let her into email. If the device stops being compliant, for example the firewall is turned off, she loses access automatically. That's tested in step 10.
+
+**Extra hardening:** added a **"Block legacy authentication"** Conditional Access policy from Microsoft's template. Security defaults blocked legacy authentication (old sign-in methods that can't do MFA and are used to get around it), and my MFA policy didn't, so this closes that gap. Templates don't let you change exclusions during setup, so I created it **Off**, excluded the emergency account, removed my own admin exclusion, and then switched it **On**.
+
+### Secure Score: before and after
+- **Before (24/11):** 48.69% (130/267 points)
+- **After (04/12):** 41.76% ([x]/[y] points)
+
+**Why it went down:** the History tab shows the drop on **2 December**, on the recommendation **"Ensure multifactor authentication is enabled for all users"**, now 4.5/9. That recommendation counts users who have actually **registered** for MFA, and only 5 of the 10 accounts had. MFA is required for everyone, but users only register the next time they sign in, and in this lab only the accounts I've used have signed in since. In a real company the rest would register within a day or two.
+
+The other big gaps are two **Identity Protection** recommendations (sign-in risk and user risk policies, 0/7 each). They need an **Entra ID P2** licence, which Business Premium doesn't include, so they can't be fixed on this plan.
+
+**Lesson:** Secure Score measures what's actually in place, including users who haven't finished setting up, not just which policies are switched on. A lower number with a clear explanation is more useful than a higher number I can't explain.
+
+**Time taken:** 20 mins
+
