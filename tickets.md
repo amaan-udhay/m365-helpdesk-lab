@@ -278,3 +278,91 @@ The other big gaps are two **Identity Protection** recommendations (sign-in risk
 
 **Time taken:** 20 mins
 
+Intune marks devices with no compliance policy as Compliant by default (a tenant setting), so "Compliant" only means something once a policy is assigned. This is why the Compliance picture could be taken before any policies as well. In a real company you'd change that default to Not compliant, so a device can't pass just because nobody assigned it a policy.
+
+Step 10: Break and fix
+Broke four things on purpose, then worked each one like a real helpdesk ticket: raised it in Jira in the user's words, saw the symptom as the user, found the evidence as an admin, fixed it, and checked the fix as the user.
+
+**Hard path:** I made the breaks first and then worked each ticket from the **logs**, not from memory of what I'd changed. The goal was to practise finding the cause the way I would on a real helpdesk, where I wouldn't know what had happened.
+
+---
+
+### Break 1 ([WIT-15]): "It says my account is locked and I can't sign in" (Mei)
+
+**Symptom:** after about 10 different wrong passwords, Mei's sign-in page said the account was temporarily locked.
+
+**Evidence:** Entra sign-in logs show the failed attempts, then error **50053**: "The account is locked, you've tried to sign in too many times with an incorrect user ID or password."
+
+**Snag:** the failed sign-ins didn't appear in the logs at first. Sign-in logs aren't live and took several minutes to show up.
+
+**Important detail:** Microsoft uses the same error code, 50053, for two situations: too many wrong passwords, *or* a sign-in attempt from a known malicious IP address. That's so an attacker can't tell which one happened. So before fixing it I checked the **Location** tab: it matched the user's normal location, so it was a forgotten password, not someone guessing it.
+
+**Fix:** reset Mei's password (as in step 4). She signed in successfully. Cloud accounts have no "unlock" button. The lockout clears on its own after a short time, or a password reset (or self-service reset) gets the user back in straight away.
+
+**Time taken:** 5 mins
+
+---
+
+### Break 2 ([WIT-16]): "Outlook won't open my mailbox, it just shows an error" (Luca)
+
+**Symptom:** Outlook on the web showed an error instead of Luca's mailbox, and his Licenses and apps page was empty.
+
+**How I broke it:** I tried to remove Luca from SG-Finance directly, but got an **"insufficient privileges"** error, even as a Global Admin. That's because SG-Finance is a **dynamic group**: its members are set by a rule (department = Finance), so nobody can add or remove people by hand. The error message is misleading. Instead, I changed Luca's **Department** from Finance to Contractor.
+
+**Evidence:** the Entra audit log shows **"Update user"** on Luca by amaan.admin at 09:55 on 04/12, and the Modified Properties tab shows **Department: Finance → Contractor**. There was no "removed from group" entry by me, because the group rule removed him automatically. With dynamic groups, the evidence to look for is the change to the user's details, not a group change.
+
+**Snag:** the dynamic group took a while to process and remove him. Changes to dynamic groups aren't instant.
+
+**Fix:** set his department back to Finance. The rule added him back to SG-Finance, his licence returned through group-based licensing, and his mailbox opened with all his old email still there.
+
+**Lessons:**
+- A wrong value in a user's details (often entered by HR) can silently remove someone's access. This is a classic helpdesk call.
+- Because dynamic groups take time to update, for an urgent leaver I'd **block sign-in first** (as in step 4) rather than rely on a group change.
+
+**Time taken:** 5 mins hands-on, plus waiting for the group to update.
+**Fix:** reset Mei's password (as in step 4). She signed in successfully. Cloud accounts have no "unlock" button. The lockout clears on its own after a short time, or a password reset (or self-service reset) gets the user back in straight away.
+
+**Time taken:**  15 mins hands on
+
+---
+
+### Break 3 ([WIT-17]): "I can't get into the sales inbox any more" (Tom)
+
+**Symptom:** Sales Enquiries still showed in Tom's Outlook folder list, but opening it gave "Can't complete your request: you might not have permission to perform this action."
+
+**Evidence:** in the Exchange admin centre, the Sales Enquiries Delegation tab showed **Read and manage (Full Access): 1** (only Mei) and **Send as: 2** (Mei and Tom). Tom had lost the right to *open* the mailbox but still had the right to *send as* it. That half-state is why it still showed up in his Outlook but wouldn't open, which is confusing for a user.
+
+**Snag:** the Delegation tab only shows how many people have each permission, not their names, so I needed two screenshots: one for the mailbox and counts, and one for the member list.
+
+**Fix:** added Tom back under Read and manage. Mailbox permission changes took about 60 minutes to apply. After signing in again in a fresh window, he could open Sales Enquiries.
+
+**Time taken:** 10 mins hands-on, plus waiting for the permission to apply.
+
+---
+
+### Break 4 ([WIT-18]): "My laptop says it needs attention and Outlook won't load" (Priya)
+
+**How I broke it:** on WRT-LT-001, turned the firewall off with `Set-NetFirewallProfile -All -Enabled False`. Priya could do this herself because she's a local admin on the PC. A standard user couldn't have.
+
+**Symptom:** Company Portal flagged the device as needing attention, and Priya was blocked from Outlook in Edge on the PC.
+
+**Evidence:**
+- **Intune:** WRT-LT-001 showed **Not compliant**, and the WIN-Compliance-Baseline policy showed **Firewall: Not compliant**.
+- **Entra sign-in log** for her blocked attempt, Conditional Access tab: **CA002-Require-Compliant-Device-Pilot: Failure**.
+
+This connects steps 8–10: the firewall was off → Intune marked the device non-compliant → Conditional Access blocked her email.
+
+**Snag:** the Windows devices list in Intune lagged behind the device's own page, so it still showed "Compliant" for a while after the device page didn't. The device's own page is the more up-to-date one.
+
+**Fix:** turned the firewall back on with `Set-NetFirewallProfile -All -Enabled True`, synced the device, and waited. WRT-LT-001 went back to **Compliant**, and Priya could open Outlook again.
+
+**Lesson:** this is why normal users shouldn't be local admins. Without admin rights, Priya couldn't have turned the firewall off.
+
+**Time taken:** 10 mins hands-on, plus waiting for compliance to update.
+
+---
+
+### What step 10 taught me
+- **Logs first.** Every fix started with evidence: the sign-in logs for the lockout, the audit log for the licence, the Delegation page for the mailbox, Intune and Conditional Access for the device.
+- **Nothing is instant.** Sign-in logs, dynamic groups, mailbox permissions and compliance all took minutes to update. Knowing to wait (and how long) stops you "fixing" something that's already fixed.
+- **Error messages can mislead.** "Insufficient privileges" meant "this is a dynamic group". "Account locked" can also mean a malicious IP. The cause is in the logs, not the message.
